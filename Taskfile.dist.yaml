@@ -1,0 +1,104 @@
+# https://taskfile.dev
+version: '3'
+
+vars:
+  TRUNK_MSG: "trunk not found - cargo install --locked trunk"
+
+tasks:
+  default:
+    cmds:
+      - task --list --sort=none
+    silent: true
+
+  build:
+    desc: Build all targets
+    cmds:
+      - cargo build --all-targets {{.CLI_ARGS}}
+
+  run:
+    desc: "Run the app (release; app flags after --: task run -- --blobs)"
+    cmds:
+      - cargo run --release -- {{.CLI_ARGS}}
+
+  test:
+    desc: Run the tests
+    cmds:
+      - cargo test --all-targets {{.CLI_ARGS}}
+
+  fmt:
+    desc: Format all Rust sources
+    aliases: [format]
+    cmds:
+      - cargo fmt --all
+
+  fmt:check:
+    desc: Check formatting without modifying files
+    cmds:
+      - cargo fmt --all --check
+
+  lint:
+    desc: Clippy (pedantic, warnings as errors)
+    cmds:
+      - cargo clippy --all-targets -- -D warnings
+
+  lint:fix:
+    desc: Auto-fix clippy findings, then format (review the diff)
+    aliases: [fix]
+    cmds:
+      - cargo clippy --all-targets --fix --allow-dirty --allow-staged
+      - task: fmt
+
+  check:
+    desc: Run all static checks (format + lint)
+    cmds:
+      - task: fmt:check
+      - task: lint
+
+  ci:
+    desc: Run the checks and tests
+    cmds:
+      - task: check
+      - task: test
+
+  doc:
+    desc: Build docs including private items, warnings as errors
+    aliases: [docs]
+    env:
+      RUSTDOCFLAGS: -D warnings
+    cmds:
+      - cargo doc --no-deps --document-private-items
+
+  screenshots:
+    desc: Regenerate the README screenshots in docs/images (desktop, opens a window)
+    preconditions:
+      - sh: command -v convert
+        msg: "convert not found - install ImageMagick"
+    cmds:
+      - cargo build --release
+      - for: [blocks, metaballs]
+        cmd: |
+          ./target/release/mandelbulb-life --shot docs/images/{{.ITEM}}.png {{if eq .ITEM "metaballs"}}--blobs{{end}}
+          convert docs/images/{{.ITEM}}.png -quality 85 docs/images/{{.ITEM}}.jpg
+          rm docs/images/{{.ITEM}}.png
+
+  web:build:
+    desc: Build the browser version into dist/ (needs WebGPU to run)
+    preconditions:
+      - sh: command -v trunk
+        msg: "{{.TRUNK_MSG}}"
+    cmds:
+      - trunk build --release
+
+  web:serve:
+    desc: Serve the browser version on http://localhost:8080 (needs WebGPU)
+    preconditions:
+      - sh: command -v trunk
+        msg: "{{.TRUNK_MSG}}"
+    cmds:
+      - trunk serve --release
+
+  clean:
+    desc: Remove build output
+    cmds:
+      - cargo clean
+      - rm -rf dist

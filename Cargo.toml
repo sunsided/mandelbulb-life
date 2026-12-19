@@ -1,0 +1,36 @@
+[package]
+name = "mandelbulb-life"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "EUPL-1.2 OR MIT OR Apache-2.0"
+description = "A Mandelbulb voxelized and evolved by a 3D cellular automaton on the GPU"
+publish = false
+
+[dependencies]
+# No default features: audio and gamepad pull ALSA/udev and this needs neither.
+game-toolkit = { version = "0.19", default-features = false, features = ["ui"] }
+bytemuck     = { version = "1.25", features = ["derive"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+env_logger = "0.11"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+missing_docs_in_private_items = "warn"
+mod_module_files = "deny"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+
+# The browser build is size-bound, not speed-bound.
+[profile.web]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
